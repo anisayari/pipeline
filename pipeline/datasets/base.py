@@ -1,5 +1,7 @@
-import torch.utils.data as data
+from operator import index
+
 import torch
+from torch.utils import data
 
 
 class EmptyDataset(data.Dataset):
@@ -7,15 +9,17 @@ class EmptyDataset(data.Dataset):
         return 0
 
     def __getitem__(self, item):
-        assert False, "This code is unreachable"
+        raise IndexError("Empty dataset")
 
 
 class DatasetComposer(data.Dataset):
     def __init__(self, datasets):
-        self._datasets = datasets
-        self._dataset_length = len(datasets[0])
-        for dataset in datasets:
-            assert self._dataset_length == len(dataset)
+        self._datasets = tuple(datasets)
+        if not self._datasets:
+            raise ValueError("Provide at least one dataset")
+        self._dataset_length = len(self._datasets[0])
+        if any(len(dataset) != self._dataset_length for dataset in self._datasets):
+            raise ValueError("Datasets must have the same number of samples")
 
     def __len__(self):
         return self._dataset_length
@@ -24,34 +28,41 @@ class DatasetComposer(data.Dataset):
         return tuple(dataset[item] for dataset in self._datasets)
 
 
-class OneHotTargetsDataset(data.Dataset):
+def _integer(value):
+    # Boolean masks and negative indices have a different meaning in PyTorch.
+    if isinstance(value, bool) or getattr(value, "dtype", None) == torch.bool:
+        raise ValueError("Expected a class number, not a boolean")
+    try:
+        return index(value)
+    except TypeError as error:
+        raise ValueError("Expected a single integer class number") from error
+
+
+class _TargetsDataset(data.Dataset):
     def __init__(self, targets, class_count):
         self._targets = targets
-        self._class_count = class_count
+        self._class_count = _integer(class_count)
+        if self._class_count < 1:
+            raise ValueError("Class count must be positive")
 
     def __len__(self):
         return len(self._targets)
 
-    def __getitem__(self, item):
-        target = self._targets[item]
+    def _encode(self, labels):
         result = torch.zeros(self._class_count, dtype=torch.float32)
-        result[target] = 1
+        for label in labels:
+            position = _integer(label)
+            if not 0 <= position < self._class_count:
+                raise ValueError("Class number out of range")
+            result[position] = 1
         return result
 
 
-class MultiLabelTargetsDataset(data.Dataset):
-    def __init__(self, targets, class_count):
-        self._targets = targets
-        self._class_count = class_count
-
-    def __len__(self):
-        return len(self._targets)
-
+class OneHotTargetsDataset(_TargetsDataset):
     def __getitem__(self, item):
-        target = self._targets[item]
-        result = torch.zeros(self._class_count, dtype=torch.float32)
+        return self._encode((self._targets[item],))
 
-        for class_id in target:
-            result[class_id] = 1
 
-        return result
+class MultiLabelTargetsDataset(_TargetsDataset):
+    def __getitem__(self, item):
+        return self._encode(self._targets[item])

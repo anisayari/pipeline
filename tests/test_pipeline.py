@@ -42,3 +42,22 @@ class PipelineTests(unittest.TestCase):
             accuracy.add([[2, 1], [1, 3]], [1])
         with self.assertRaises(ValueError):
             accuracy.add([0.6, 0.7], [[0, 1], [1, 0]])
+
+    def test_bad_values_do_not_change_previous_accuracy(self):
+        accuracy = MetricsCalculatorAccuracy()
+        accuracy.add([[2, 1]], [0])
+        for scores, labels in [
+            ([[float("nan"), 1]], [0]), ([float("inf")], [1]),
+            ([[0.2, 0.1]], [-1]), ([[0.1, 0.3]], [2]),
+            ([[0.2, 0.3]], [0.5]), ([0.2], [float("nan")]),
+            ([[0.2, 0.8]], [[1, 2]]), ([[]], [[]]),
+        ]:
+            with self.subTest(scores=scores, labels=labels):
+                with self.assertRaises(ValueError):
+                    accuracy.add(scores, labels)
+                self.assertEqual(accuracy.calculate(), {"accuracy": 1.0})
+
+    def test_non_finite_threshold_is_not_a_classifier(self):
+        for border in (float("nan"), float("inf"), -float("inf")):
+            with self.subTest(border=border), self.assertRaises(ValueError):
+                MetricsCalculatorAccuracy(border)

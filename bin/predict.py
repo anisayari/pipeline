@@ -7,17 +7,21 @@ from PIL import Image, ImageOps
 
 from mnist.configs.base import mnist_transform
 from mnist.configs.resnet18 import build_model
+from pipeline.checkpoint import load_weights
 
 
 @torch.inference_mode()
 def predict(weights, image):
     model = build_model()
-    model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
+    model.load_state_dict(load_weights(weights))
     model.eval()
     with Image.open(image) as source:
         digit = ImageOps.pad(ImageOps.exif_transpose(source).convert("L"), (28, 28), color=0)
         inputs = mnist_transform()(digit).unsqueeze(0)
-    return model(inputs).argmax(dim=1).item()
+    scores = model(inputs)
+    if not torch.isfinite(scores).all().item():
+        raise FloatingPointError("Non-finite digit scores")
+    return scores.argmax(dim=1).item()
 
 
 def main():
