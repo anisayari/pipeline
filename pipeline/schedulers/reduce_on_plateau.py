@@ -10,7 +10,6 @@ class SchedulerWrapperLossOnPlateau(SchedulerWrapperLossBase):
             mode=mode,
             factor=factor,
             patience=patience,
-            verbose=verbose,
             cooldown=cooldown,
             min_lr=min_lr
         )
@@ -24,7 +23,6 @@ class SchedulerWrapperMetricsMeanOnPlateau(SchedulerWrapperMetricsMeanBase):
             mode=mode,
             factor=factor,
             patience=patience,
-            verbose=verbose,
             cooldown=cooldown,
             min_lr=min_lr
         )

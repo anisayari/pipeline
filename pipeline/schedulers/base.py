@@ -23,7 +23,7 @@ class SchedulerWrapperLossBase(SchedulerWrapperBase):
         super().__init__(scheduler)
 
     def step(self, loss, metrics, epoch_id):
-        return self._scheduler.step(loss, epoch_id)
+        return self._scheduler.step(loss)
 
 
 class SchedulerWrapperMetricsMeanBase(SchedulerWrapperBase):
@@ -32,5 +32,7 @@ class SchedulerWrapperMetricsMeanBase(SchedulerWrapperBase):
 
     def step(self, loss, metrics, epoch_id):
         values = list(metrics.values())
+        if not values:
+            raise ValueError("A metric scheduler requires at least one metric")
         mean_metrics = sum(values) / len(values)
-        return self._scheduler.step(mean_metrics, epoch_id)
+        return self._scheduler.step(mean_metrics)

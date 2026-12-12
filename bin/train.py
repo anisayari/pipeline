@@ -1,10 +1,13 @@
-from pipeline.logger import setup_logger
-from pipeline.utils import load_config
-
-from torch.utils.data import DataLoader
-
 import argparse
 import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import torch
+from torch.utils.data import DataLoader
+
+from pipeline.logger import setup_logger
+from pipeline.utils import load_config
 
 
 def main():
@@ -12,13 +15,14 @@ def main():
     parser.add_argument("config_path")
     args = parser.parse_args()
 
-    config = load_config(args.config_path)
+    train(load_config(args.config_path))
 
+
+def train(config):
     train_data_loader = DataLoader(
         config.train_dataset,
         batch_size=config.batch_size,
         shuffle=True,
-        pin_memory=True,
         num_workers=config.num_workers)
 
     val_data_loader = DataLoader(
@@ -43,12 +47,20 @@ def main():
         epoch_count=config.epoch_count,
         optimizer=config.optimizer,
         scheduler=config.scheduler,
-        loss_calculator=config.loss_calculator,
-        metric_calculator=config.metric_calculator,
+        loss_calculator=config.loss,
+        metric_calculator=config.metrics_calculator,
         print_frequency=config.print_frequency
     )
 
     trainer.run()
+    # Keep a previous run usable if the new checkpoint cannot be written.
+    with NamedTemporaryFile(dir=model_save_path, delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        torch.save(model.state_dict(), temporary)
+        temporary.replace(Path(model_save_path) / "weights.pt")
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

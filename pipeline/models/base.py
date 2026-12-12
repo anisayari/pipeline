@@ -7,7 +7,7 @@ class ModelBase(nn.Module):
         torch.save(self.state_dict(), filename)
 
     def load(self, filename):
-        self.load_state_dict(torch.load(filename))
+        self.load_state_dict(torch.load(filename, map_location="cpu", weights_only=True))
 
 
 class FeatureExtractorModuleBase(ModelBase):
